@@ -1,0 +1,848 @@
+﻿<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>외계 천체 극한생물 테라포밍 시뮬레이터</title>
+    <style>:root {
+  --panel: #101719;
+  --line: rgba(255, 255, 255, 0.13);
+  --text: #f5f8f2;
+  --muted: #a5b2aa;
+  --cyan: #4ce0dc;
+  --gold: #ffd166;
+  --red: #ff6b6b;
+  --green: #8de05f;
+  --blue: #7eb6ff;
+  font-family: "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 18% 12%, rgba(76, 224, 220, 0.16), transparent 28%),
+    radial-gradient(circle at 78% 80%, rgba(255, 209, 102, 0.12), transparent 30%),
+    #070b0d;
+}
+
+button, input { font: inherit; }
+
+.sim {
+  display: grid;
+  grid-template-columns: minmax(620px, 1fr) 380px;
+  gap: 16px;
+  width: 100vw;
+  height: 100vh;
+  padding: 16px;
+}
+
+.stage, .panel {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(16, 23, 25, 0.9);
+  backdrop-filter: blur(16px);
+}
+
+.stage {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+  min-height: 0;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(27px, 4vw, 48px); line-height: 1.05; }
+h2 { font-size: 21px; }
+h3 { font-size: 15px; }
+
+header p, .score span, .result-grid span, .explain p, .env-card span, .sources a, .source-note, .choice span, .slider-row span {
+  color: var(--muted);
+}
+
+header p {
+  max-width: 790px;
+  margin-top: 10px;
+  line-height: 1.48;
+}
+
+.score { min-width: 132px; text-align: right; }
+.score span { display: block; }
+.score strong { font-size: 54px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+
+#world {
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: #071013;
+}
+
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.result-grid > div, .explain, .env-card, .sources {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.035);
+}
+
+.result-grid > div { padding: 12px; }
+.result-grid span { display: block; font-size: 13px; margin-bottom: 4px; }
+.result-grid strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.track { height: 9px; margin-top: 9px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }
+.track div { height: 100%; width: 0; border-radius: 99px; transition: width 280ms ease; background: linear-gradient(90deg, var(--cyan), var(--gold)); }
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  overflow: auto;
+}
+
+.button-list, .sliders { display: grid; gap: 8px; }
+
+.sim-controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.sim-controls button, .choice {
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255,255,255,0.035);
+  cursor: pointer;
+}
+
+.sim-controls button {
+  min-height: 40px;
+  border-color: rgba(76, 224, 220, 0.36);
+  background: rgba(76, 224, 220, 0.08);
+}
+
+#resetSimButton { grid-column: span 2; }
+.sim-controls button:hover { background: rgba(76, 224, 220, 0.16); }
+
+.choice {
+  min-height: 56px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.choice:hover, .choice.active {
+  border-color: rgba(76, 224, 220, 0.75);
+  background: rgba(76, 224, 220, 0.1);
+}
+
+.choice strong { display: block; font-size: 15px; margin-bottom: 3px; }
+.choice span { font-size: 12px; line-height: 1.35; }
+
+.slider-row {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,0.03);
+}
+
+.slider-row span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.slider-row b { color: var(--gold); font-weight: 700; }
+input[type="range"] { width: 100%; accent-color: var(--cyan); }
+
+.explain, .env-card, .sources { padding: 14px; }
+.explain h3, .env-card h3, .sources h3 { margin-bottom: 8px; }
+.explain p { line-height: 1.62; }
+
+#envStats, #sourceList { display: grid; gap: 8px; }
+.env-row { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 7px; }
+.env-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.env-row strong { color: var(--gold); font-variant-numeric: tabular-nums; }
+.sources a { font-size: 12px; line-height: 1.35; text-decoration: none; }
+.sources a:hover { color: var(--cyan); }
+.source-note { font-size: 12px; line-height: 1.45; }
+
+@media (max-width: 900px) {
+  body { overflow-x: hidden; }
+  .sim { grid-template-columns: 1fr; width: 100%; height: auto; }
+  .stage { height: 760px; }
+  header { align-items: flex-start; flex-direction: column; }
+  .score { text-align: left; }
+  .result-grid { grid-template-columns: 1fr 1fr; }
+}
+</style>
+  </head>
+  <body>
+    <main class="sim">
+      <section class="stage">
+        <header>
+          <div>
+            <h1>외계 천체 극한생물 테라포밍 시뮬레이터</h1>
+            <p>
+              NASA 공식 자료를 기준값으로 삼고, 온도·염도·방사선·화학에너지 조절에 따라
+              미생물이 적합한 미세환경을 찾아가며 생존·대사·테라포밍 가능성이 변합니다.
+            </p>
+          </div>
+          <div class="score"><span>시뮬레이션 시간</span><strong id="yearScore">0</strong></div>
+        </header>
+
+        <canvas id="world" width="980" height="620"></canvas>
+
+        <section class="result-grid">
+          <div><span>개체군</span><strong id="populationScore">0</strong><div class="track"><div id="populationBar"></div></div></div>
+          <div><span>활성 대사</span><strong id="activeScore">0</strong><div class="track"><div id="activeBar"></div></div></div>
+          <div><span>대사산물</span><strong id="productScore">0</strong><div class="track"><div id="productBar"></div></div></div>
+          <div><span>테라포밍</span><strong id="terraformScore">0</strong><div class="track"><div id="terraformBar"></div></div></div>
+        </section>
+      </section>
+
+      <aside class="panel">
+        <h2>실험 조작</h2>
+        <div class="sim-controls">
+          <button id="playButton" type="button">실행</button>
+          <button id="stepButton" type="button">100년 진행</button>
+          <button id="resetSimButton" type="button">초기화</button>
+        </div>
+
+        <h2>천체 프리셋</h2>
+        <div class="button-list" id="worldButtons"></div>
+
+        <h2>환경 조절</h2>
+        <div class="sliders" id="sliders"></div>
+
+        <h2>미생물</h2>
+        <div class="button-list" id="organismButtons"></div>
+
+        <section class="explain">
+          <h3>판정</h3>
+          <p id="verdict"></p>
+        </section>
+
+        <section class="env-card">
+          <h3>미세환경 적합도</h3>
+          <div id="envStats"></div>
+        </section>
+
+        <section class="sources">
+          <h3>기준값 출처</h3>
+          <div id="sourceList"></div>
+        </section>
+      </aside>
+    </main>
+    <script>const canvas = document.querySelector("#world");
+const ctx = canvas.getContext("2d");
+
+const sources = [
+  { label: "NASA Mars Facts: 평균 표면 온도 약 -65°C, 대기/압력 설명", url: "https://science.nasa.gov/mars/facts/" },
+  { label: "NASA Mars Exploration: 화성 표면 액체 물 안정성/과거 물", url: "https://mars.nasa.gov/" },
+  { label: "NASA Europa Facts: 표면 온도 약 -160°C, 얼음 아래 바다 가능성", url: "https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/" },
+  { label: "NASA Europa Clipper Science: 물, 화학, 에너지 조건", url: "https://science.nasa.gov/mission/europa-clipper/mission-science/" },
+  { label: "NASA Cassini Enceladus: 지하 바다, 분출기둥, 유기물/수소 관측", url: "https://science.nasa.gov/mission/cassini/science/enceladus/" }
+];
+
+const baseWorlds = {
+  mars: {
+    name: "화성",
+    tag: "NASA 평균 표면 온도 약 -65°C, 저압·건조·방사선",
+    color: "#d96f4a",
+    sourceNote: "표면 온도/대기 조건은 NASA Facts 기준. 지하 얼음층·염수 주머니는 보고서용 개념 모델값.",
+    zones: [
+      { id: "surface", name: "표면", x: 0.31, y: 0.35, temp: -65, pressure: 0.006, radiation: 92, salinity: 14, water: 6, chemical: 15, oxygen: 0, organics: 12 },
+      { id: "ice", name: "지하 얼음층", x: 0.47, y: 0.73, temp: -35, pressure: 0.35, radiation: 22, salinity: 22, water: 42, chemical: 24, oxygen: 0, organics: 20 },
+      { id: "brine", name: "염수 주머니", x: 0.68, y: 0.66, temp: -20, pressure: 0.6, radiation: 18, salinity: 58, water: 54, chemical: 32, oxygen: 0, organics: 24 }
+    ]
+  },
+  europa: {
+    name: "유로파",
+    tag: "NASA 표면 약 -160°C, 얼음 아래 바다 가능성",
+    color: "#bfe9f5",
+    sourceNote: "표면 온도와 지하 바다 존재 가능성은 NASA 기준. 바다/열수구 세부 수치와 염도는 개념 모델용 추정값.",
+    zones: [
+      { id: "ice", name: "얼음 지각", x: 0.34, y: 0.21, temp: -160, pressure: 4, radiation: 70, salinity: 18, water: 28, chemical: 14, oxygen: 1, organics: 14 },
+      { id: "ocean", name: "지하 바다", x: 0.46, y: 0.52, temp: -5, pressure: 720, radiation: 4, salinity: 48, water: 96, chemical: 58, oxygen: 1, organics: 42 },
+      { id: "vent", name: "해저 열수구", x: 0.70, y: 0.77, temp: 25, pressure: 760, radiation: 1, salinity: 42, water: 98, chemical: 88, oxygen: 0, organics: 56 }
+    ]
+  },
+  enceladus: {
+    name: "엔셀라두스",
+    tag: "NASA Cassini: 지하 바다·분출기둥·수소/유기물 관측",
+    color: "#dff7ff",
+    sourceNote: "분출기둥, 유기물, 수소 관측은 NASA Cassini 기준. 내부 구역별 수치는 개념 모델용 추정값.",
+    zones: [
+      { id: "ice", name: "얼음 지각", x: 0.32, y: 0.20, temp: -160, pressure: 2, radiation: 24, salinity: 12, water: 24, chemical: 18, oxygen: 0, organics: 20 },
+      { id: "ocean", name: "지하 바다", x: 0.47, y: 0.52, temp: -3, pressure: 520, radiation: 3, salinity: 36, water: 94, chemical: 74, oxygen: 0, organics: 68 },
+      { id: "vent", name: "열수 활동부", x: 0.68, y: 0.76, temp: 18, pressure: 560, radiation: 1, salinity: 34, water: 98, chemical: 94, oxygen: 0, organics: 76 }
+    ]
+  }
+};
+
+const organisms = {
+  deinococcus: {
+    name: "데이노코쿠스",
+    tag: "방사선 손상 DNA 복구",
+    color: "#ff6b6b",
+    ideal: { temp: 20, pressure: 1, radiation: 85, salinity: 16, water: 34, chemical: 24, oxygen: 6, organics: 28 },
+    tolerance: { temp: 90, pressure: 90, radiation: 45, salinity: 38, water: 48, chemical: 50, oxygen: 22, organics: 52 },
+    effect: { organics: 0.06, shield: 0.035 },
+    mechanism: "DNA 복구",
+    terraform: "방사선 환경에서 버틸 수 있지만 물과 대사가 부족하면 테라포밍 기여는 제한됩니다."
+  },
+  psychrobacter: {
+    name: "사이크로박터",
+    tag: "저온 세포막 적응",
+    color: "#7eb6ff",
+    ideal: { temp: -10, pressure: 1, radiation: 22, salinity: 18, water: 62, chemical: 28, oxygen: 4, organics: 32 },
+    tolerance: { temp: 38, pressure: 180, radiation: 58, salinity: 42, water: 42, chemical: 52, oxygen: 20, organics: 52 },
+    effect: { organics: 0.04 },
+    mechanism: "저온 세포막 유지",
+    terraform: "저온 물 환경에서는 대사가 가능하지만 에너지 공급이 낮으면 증식은 제한됩니다."
+  },
+  methanogen: {
+    name: "메탄생성균",
+    tag: "무산소 화학대사",
+    color: "#8de05f",
+    ideal: { temp: 2, pressure: 470, radiation: 2, salinity: 34, water: 92, chemical: 92, oxygen: 0, organics: 60 },
+    tolerance: { temp: 58, pressure: 370, radiation: 24, salinity: 36, water: 28, chemical: 24, oxygen: 5, organics: 44 },
+    effect: { methane: 0.2, organics: 0.045, chemical: -0.08 },
+    mechanism: "메탄 생성",
+    terraform: "메탄을 만들 수 있어 대기 조성·탄소 순환 변화 모델과 연결됩니다."
+  },
+  halobacterium: {
+    name: "할로박테리움",
+    tag: "고염 삼투압 조절",
+    color: "#ff8bd1",
+    ideal: { temp: 25, pressure: 1, radiation: 28, salinity: 72, water: 62, chemical: 42, oxygen: 2, organics: 36 },
+    tolerance: { temp: 60, pressure: 200, radiation: 60, salinity: 24, water: 38, chemical: 48, oxygen: 16, organics: 48 },
+    effect: { organics: 0.055, salinity: -0.025 },
+    mechanism: "삼투압 조절",
+    terraform: "염수 미세환경에서는 살아남을 수 있지만 에너지 공급이 관건입니다."
+  },
+  ventMicrobe: {
+    name: "열수구 화학합성균",
+    tag: "고압·무산소·화학합성",
+    color: "#4ce0dc",
+    ideal: { temp: 18, pressure: 620, radiation: 1, salinity: 36, water: 98, chemical: 96, oxygen: 0, organics: 62 },
+    tolerance: { temp: 70, pressure: 330, radiation: 20, salinity: 30, water: 22, chemical: 20, oxygen: 6, organics: 36 },
+    effect: { organics: 0.18, chemical: -0.06, biomass: 0.12 },
+    mechanism: "화학합성",
+    terraform: "빛 없이 유기물을 만들어 지하 바다 생태계의 1차 생산자 역할을 할 수 있습니다."
+  }
+};
+
+const sliderDefs = [
+  { key: "temp", label: "온도 보정", min: -80, max: 80, value: 0, unit: "°C" },
+  { key: "radiation", label: "방사선 보정", min: -60, max: 60, value: 0, unit: "" },
+  { key: "salinity", label: "염도 보정", min: -50, max: 50, value: 0, unit: "" },
+  { key: "chemical", label: "화학에너지 보정", min: -50, max: 50, value: 0, unit: "" }
+];
+
+let selectedWorld = "mars";
+let selectedOrganism = "deinococcus";
+let worldState = cloneWorld(baseWorlds[selectedWorld]);
+let adjustments = Object.fromEntries(sliderDefs.map((d) => [d.key, d.value]));
+let sim;
+let running = false;
+let timer = null;
+let t = 0;
+
+function cloneWorld(world) {
+  return JSON.parse(JSON.stringify(world));
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function applyAdjustments() {
+  worldState = cloneWorld(baseWorlds[selectedWorld]);
+  for (const zone of worldState.zones) {
+    zone.temp += adjustments.temp;
+    zone.radiation = clamp(zone.radiation + adjustments.radiation, 0, 100);
+    zone.salinity = clamp(zone.salinity + adjustments.salinity, 0, 100);
+    zone.chemical = clamp(zone.chemical + adjustments.chemical, 0, 100);
+  }
+}
+
+function closeness(value, ideal, tolerance) {
+  return clamp(1 - Math.abs(value - ideal) / tolerance, 0, 1);
+}
+
+function interpolateEnvironment(px, py) {
+  const weights = worldState.zones.map((zone) => {
+    const dx = px - zone.x;
+    const dy = py - zone.y;
+    return { zone, weight: 1 / (dx * dx + dy * dy + 0.018) };
+  });
+  const total = weights.reduce((sum, item) => sum + item.weight, 0);
+  const env = {};
+  for (const key of ["temp", "pressure", "radiation", "salinity", "water", "chemical", "oxygen", "organics"]) {
+    env[key] = weights.reduce((sum, item) => sum + item.zone[key] * item.weight, 0) / total;
+  }
+  env.radiation = Math.max(0, env.radiation - sim.shield);
+  return env;
+}
+
+function suitabilityAt(px, py, org) {
+  const env = interpolateEnvironment(px, py);
+  const weights = { temp: 1, pressure: 0.8, radiation: 1, salinity: 0.78, water: 1.25, chemical: 1.12, oxygen: 0.55, organics: 0.65 };
+  let total = 0;
+  let weightTotal = 0;
+  for (const key of Object.keys(weights)) {
+    total += closeness(env[key], org.ideal[key], org.tolerance[key]) * weights[key];
+    weightTotal += weights[key];
+  }
+  return clamp(total / weightTotal, 0, 1);
+}
+
+function findLocalBest(cell, org) {
+  const options = [
+    [0, 0], [0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03],
+    [0.025, 0.025], [-0.025, 0.025], [0.025, -0.025], [-0.025, -0.025]
+  ];
+  let best = { x: cell.x, y: cell.y, fit: suitabilityAt(cell.x, cell.y, org) };
+  for (const [dx, dy] of options) {
+    const x = clamp(cell.x + dx, 0.06, 0.94);
+    const y = clamp(cell.y + dy, 0.08, 0.92);
+    const fit = suitabilityAt(x, y, org);
+    if (fit > best.fit) best = { x, y, fit };
+  }
+  return best;
+}
+
+function resetSim() {
+  applyAdjustments();
+  sim = {
+    year: 0,
+    products: 0,
+    methane: 0,
+    organicsMade: 0,
+    shield: 0,
+    cells: Array.from({ length: 95 }, () => ({
+      x: 0.08 + Math.random() * 0.84,
+      y: 0.12 + Math.random() * 0.76,
+      active: false,
+      alive: true,
+      energy: 0.45 + Math.random() * 0.4,
+      drift: Math.random() * Math.PI * 2
+    }))
+  };
+  renderStats();
+}
+
+function stepSim(years = 100) {
+  for (let year = 0; year < years; year += 10) {
+    const org = organisms[selectedOrganism];
+    let births = 0;
+    for (const cell of sim.cells) {
+      if (!cell.alive) continue;
+      const best = findLocalBest(cell, org);
+      cell.x += (best.x - cell.x) * 0.7 + (Math.random() - 0.5) * 0.014;
+      cell.y += (best.y - cell.y) * 0.7 + (Math.random() - 0.5) * 0.014;
+      cell.x = clamp(cell.x, 0.06, 0.94);
+      cell.y = clamp(cell.y, 0.08, 0.92);
+      const fit = suitabilityAt(cell.x, cell.y, org);
+      const env = interpolateEnvironment(cell.x, cell.y);
+      const resourceLimit = Math.min(env.water / 45, env.chemical / 35);
+      const stress = clamp(1 - fit, 0, 1);
+      cell.active = fit > 0.5 && env.water > 24 && env.chemical > 12;
+      cell.energy = clamp(cell.energy + (cell.active ? fit * resourceLimit * 0.055 : -0.12 - stress * 0.09), 0, 1.25);
+
+      const lethalStress = fit < 0.42 || env.water < 14 || env.chemical < 12;
+      const deathChance = lethalStress ? 0.22 + stress * 0.34 : stress * 0.05;
+      if (cell.energy <= 0.08 || Math.random() < deathChance) cell.alive = false;
+
+      if (cell.alive && cell.active && cell.energy > 1.02 && Math.random() < fit * resourceLimit * 0.06) {
+        cell.energy *= 0.55;
+        births += 1;
+      }
+    }
+    const living = sim.cells.filter((cell) => cell.alive);
+    for (let i = 0; i < births && sim.cells.length < 150; i++) {
+      const parent = living[Math.floor(Math.random() * living.length)];
+      if (!parent) break;
+      sim.cells.push({ ...parent, x: clamp(parent.x + (Math.random() - 0.5) * 0.04, 0.06, 0.94), y: clamp(parent.y + (Math.random() - 0.5) * 0.04, 0.08, 0.92), energy: 0.45, drift: Math.random() * Math.PI * 2 });
+    }
+    applyEnvironmentChange(sim.cells.filter((cell) => cell.alive && cell.active).length);
+    sim.year += 10;
+  }
+  renderStats();
+}
+
+function applyEnvironmentChange(activeCount) {
+  const org = organisms[selectedOrganism];
+  const amount = activeCount / 60;
+  sim.products = clamp(sim.products + amount * 1.45, 0, 100);
+  sim.organicsMade = clamp(sim.organicsMade + (org.effect.organics || 0) * activeCount / 2, 0, 100);
+  sim.methane = clamp(sim.methane + (org.effect.methane || 0) * activeCount / 2, 0, 100);
+  sim.shield = clamp(sim.shield + (org.effect.shield || 0) * activeCount / 2 + sim.methane * 0.001, 0, 60);
+  for (const zone of worldState.zones) {
+    zone.organics = clamp(zone.organics + (org.effect.organics || 0) * amount * 0.7, 0, 100);
+    zone.chemical = clamp(zone.chemical + (org.effect.chemical || 0) * amount * 0.7, 0, 100);
+    zone.salinity = clamp(zone.salinity + (org.effect.salinity || 0) * amount * 0.7, 0, 100);
+    zone.radiation = clamp(zone.radiation - sim.shield * 0.0008, 0, 100);
+  }
+}
+
+function getStats() {
+  const living = sim.cells.filter((cell) => cell.alive);
+  const active = living.filter((cell) => cell.active);
+  const terraform = clamp(Math.round(sim.products * 0.34 + sim.organicsMade * 0.26 + sim.methane * 0.24 + sim.shield * 0.16), 0, 100);
+  return { living: living.length, active: active.length, products: Math.round(sim.products), terraform };
+}
+
+function renderButtons() {
+  document.querySelector("#worldButtons").innerHTML = Object.entries(baseWorlds).map(([key, world]) => `
+    <button class="choice ${key === selectedWorld ? "active" : ""}" data-world="${key}" type="button">
+      <strong>${world.name}</strong><span>${world.tag}</span>
+    </button>
+  `).join("");
+  document.querySelector("#organismButtons").innerHTML = Object.entries(organisms).map(([key, org]) => `
+    <button class="choice ${key === selectedOrganism ? "active" : ""}" data-organism="${key}" type="button">
+      <strong>${org.name}</strong><span>${org.tag}</span>
+    </button>
+  `).join("");
+}
+
+function renderSliders() {
+  document.querySelector("#sliders").innerHTML = sliderDefs.map((def) => `
+    <label class="slider-row">
+      <span>${def.label}<b id="${def.key}Value">${adjustments[def.key]}${def.unit}</b></span>
+      <input type="range" data-adjust="${def.key}" min="${def.min}" max="${def.max}" value="${adjustments[def.key]}" />
+    </label>
+  `).join("");
+}
+
+function renderStats() {
+  const stats = getStats();
+  document.querySelector("#yearScore").textContent = sim.year;
+  const values = { population: stats.living, active: stats.active, product: stats.products, terraform: stats.terraform };
+  for (const key of ["population", "active", "product", "terraform"]) {
+    document.querySelector(`#${key}Score`).textContent = values[key];
+    document.querySelector(`#${key}Bar`).style.width = `${clamp(values[key], 0, 100)}%`;
+  }
+  for (const def of sliderDefs) {
+    const el = document.querySelector(`#${def.key}Value`);
+    if (el) el.textContent = `${adjustments[def.key]}${def.unit}`;
+  }
+  const org = organisms[selectedOrganism];
+  document.querySelector("#envStats").innerHTML = worldState.zones.map((zone) => {
+    const fit = Math.round(suitabilityAt(zone.x, zone.y, org) * 100);
+    return `<div class="env-row"><span>${zone.name}</span><strong>${fit}/100</strong></div>`;
+  }).join("");
+  document.querySelector("#verdict").textContent = makeVerdict(stats);
+  document.querySelector("#sourceList").innerHTML = [
+    `<p class="source-note">${worldState.sourceNote}</p>`,
+    ...sources.map((s) => `<a href="${s.url}" target="_blank" rel="noreferrer">${s.label}</a>`)
+  ].join("");
+}
+
+function makeVerdict(stats) {
+  const org = organisms[selectedOrganism];
+  if (stats.living < 8) return `${org.name} 군집이 대부분 사라졌습니다. 공식 천체 환경값에 조절값을 더했을 때 생존 조건을 만족하는 미세환경이 거의 없습니다.`;
+  if (stats.active > 40 && stats.terraform > 45) return `${org.name}이 적합한 미세환경으로 모여 활성 대사를 하고 있습니다. 대사산물이 누적되어 테라포밍 가능성 논의가 가능합니다.`;
+  if (stats.active > 15) return `${org.name} 일부가 적합한 미세환경에서 활성화되었습니다. 생존 가능성과 테라포밍 가능성이 다르다는 점을 보여줍니다.`;
+  return `${org.name}은 살아남은 개체가 있지만 대부분 휴면 상태입니다. 물·에너지·온도 중 하나가 병목일 가능성이 큽니다.`;
+}
+
+function draw() {
+  t += 0.012;
+  drawBackground();
+  drawScene();
+  drawOverlay();
+  requestAnimationFrame(draw);
+}
+
+function drawBackground() {
+  const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, "#061013");
+  gradient.addColorStop(0.5, "#0b1b20");
+  gradient.addColorStop(1, "#080b0d");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawScene() {
+  const frame = { x: 52, y: 118, w: 590, h: 365 };
+  ctx.fillStyle = "rgba(255,255,255,0.035)";
+  roundRect(frame.x, frame.y, frame.w, frame.h, 12);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.13)";
+  ctx.stroke();
+  selectedWorld === "mars" ? drawMars(frame) : drawOceanMoon(frame);
+  drawFieldOverlay(frame);
+  drawCells(frame);
+  drawProducts(frame);
+  drawProcessPanel();
+  drawZonePanel(frame);
+}
+
+function drawMars({ x, y, w, h }) {
+  const surface = y + h * 0.43;
+  ctx.fillStyle = "rgba(217,111,74,0.35)";
+  ctx.fillRect(x, y, w, surface - y);
+  ctx.fillStyle = "rgba(120,74,50,0.96)";
+  ctx.fillRect(x, surface, w, h - (surface - y));
+  ctx.fillStyle = "rgba(126,182,255,0.35)";
+  ctx.fillRect(x + 70, y + h * 0.73, w - 140, 26);
+  ctx.fillStyle = "rgba(255,139,209,0.22)";
+  roundRect(x + w * 0.55, y + h * 0.66, 160, 44, 22);
+  ctx.fill();
+  drawRadiation(x, y, w, worldState.zones[0].radiation / 120);
+}
+
+function drawOceanMoon({ x, y, w, h }) {
+  const iceH = selectedWorld === "europa" ? 92 : 58;
+  const rockY = y + h - 86;
+  ctx.fillStyle = "rgba(218,247,255,0.95)";
+  ctx.fillRect(x, y, w, iceH);
+  ctx.fillStyle = "rgba(76,224,220,0.34)";
+  ctx.fillRect(x, y + iceH, w, rockY - y - iceH);
+  ctx.fillStyle = "rgba(54,42,35,0.96)";
+  ctx.fillRect(x, rockY, w, y + h - rockY);
+  drawVent(x + w * 0.67, rockY, 1);
+  if (selectedWorld === "europa") drawRadiation(x, y, w, 0.35);
+}
+
+function drawRadiation(x, y, w, alpha) {
+  ctx.strokeStyle = `rgba(255,107,107,${clamp(alpha, 0.1, 0.85)})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 15; i++) {
+    const px = x + 28 + i * (w / 15);
+    ctx.beginPath();
+    ctx.moveTo(px, y - 10);
+    ctx.lineTo(px + Math.sin(t * 3 + i) * 18, y + 84);
+    ctx.stroke();
+  }
+}
+
+function drawVent(x, baseY, scale) {
+  ctx.fillStyle = "rgba(255,107,80,0.9)";
+  ctx.beginPath();
+  ctx.moveTo(x - 20 * scale, baseY + 34 * scale);
+  ctx.lineTo(x, baseY - 24 * scale);
+  ctx.lineTo(x + 20 * scale, baseY + 34 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(x + Math.sin(t * 5 + i) * 7, baseY - 24 - i * 18);
+    ctx.bezierCurveTo(x - 24, baseY - 46 - i * 20, x + 20, baseY - 62 - i * 18, x + 4, baseY - 82 - i * 16);
+    ctx.stroke();
+  }
+}
+
+function drawFieldOverlay(frame) {
+  const org = organisms[selectedOrganism];
+  for (const zone of worldState.zones) {
+    const p = point(zone, frame);
+    const fit = suitabilityAt(zone.x, zone.y, org);
+    const radius = 42 + fit * 58;
+    const grad = ctx.createRadialGradient(p.x, p.y, 5, p.x, p.y, radius);
+    grad.addColorStop(0, fit > 0.6 ? "rgba(141,224,95,0.35)" : fit > 0.35 ? "rgba(255,209,102,0.24)" : "rgba(255,107,107,0.18)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.48)";
+    roundRect(p.x - 55, p.y - 34, 110, 27, 6);
+    ctx.fill();
+    ctx.fillStyle = fit > 0.6 ? "#8de05f" : fit > 0.35 ? "#ffd166" : "#ff6b6b";
+    ctx.font = "bold 12px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.fillText(`${zone.name} ${Math.round(fit * 100)}`, p.x, p.y - 16);
+  }
+  ctx.textAlign = "left";
+}
+
+function point(zone, frame) {
+  return { x: frame.x + frame.w * zone.x, y: frame.y + frame.h * zone.y };
+}
+
+function drawCells(frame) {
+  const org = organisms[selectedOrganism];
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const cell of sim.cells) {
+    if (!cell.alive) continue;
+    const px = frame.x + frame.w * cell.x;
+    const py = frame.y + frame.h * cell.y;
+    ctx.fillStyle = cell.active ? org.color : "rgba(185,195,195,0.25)";
+    ctx.beginPath();
+    ctx.arc(px + Math.sin(t + cell.drift) * 3, py + Math.cos(t * 0.8 + cell.drift) * 3, cell.active ? 5.8 : 3.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawProducts(frame) {
+  if (sim.products < 4) return;
+  const labels = selectedOrganism === "methanogen" ? ["CH4", "CO2 순환", "온실효과"] :
+    selectedOrganism === "ventMicrobe" ? ["유기물", "황 순환", "먹이망"] : ["유기물", "미세환경", "대사산물"];
+  const org = organisms[selectedOrganism];
+  const best = worldState.zones.map((z) => ({ z, fit: suitabilityAt(z.x, z.y, org) })).sort((a, b) => b.fit - a.fit)[0].z;
+  const p = point(best, frame);
+  for (let i = 0; i < labels.length; i++) {
+    const x = p.x + 82;
+    const y = p.y - 58 + i * 32 + Math.sin(t * 3 + i) * 4;
+    ctx.fillStyle = `rgba(255,209,102,${0.25 + sim.products / 150})`;
+    roundRect(x, y, 110, 23, 11);
+    ctx.fill();
+    ctx.fillStyle = "#071013";
+    ctx.font = "bold 12px Segoe UI";
+    ctx.fillText(labels[i], x + 12, y + 16);
+  }
+}
+
+function drawProcessPanel() {
+  const stats = getStats();
+  const items = [["탐색", 100, "#7eb6ff"], ["정착", stats.living, "#4ce0dc"], ["활성", stats.active, "#8de05f"], ["환경 변화", stats.terraform, "#ffd166"]];
+  const startX = 680, y = 126, boxW = 238;
+  for (let i = 0; i < items.length; i++) {
+    const [name, value, color] = items[i];
+    const yy = y + i * 88;
+    ctx.fillStyle = "rgba(255,255,255,0.045)";
+    roundRect(startX, yy, boxW, 64, 8);
+    ctx.fill();
+    ctx.strokeStyle = value > 35 ? color : "rgba(255,255,255,0.14)";
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.font = "bold 15px Segoe UI";
+    ctx.fillText(name, startX + 16, yy + 25);
+    ctx.fillStyle = "#f5f8f2";
+    ctx.font = "bold 24px Segoe UI";
+    ctx.fillText(`${Math.round(value)}`, startX + boxW - 58, yy + 38);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    roundRect(startX + 16, yy + 42, 142, 8, 5);
+    ctx.fill();
+    ctx.fillStyle = color;
+    roundRect(startX + 16, yy + 42, 142 * clamp(value, 0, 100) / 100, 8, 5);
+    ctx.fill();
+  }
+}
+
+function drawZonePanel(frame) {
+  const org = organisms[selectedOrganism];
+  const x = frame.x + 6, y = 508;
+  ctx.fillStyle = "rgba(0,0,0,0.42)";
+  roundRect(x, y, 585, 78, 10);
+  ctx.fill();
+  ctx.fillStyle = "#f5f8f2";
+  ctx.font = "14px Segoe UI";
+  ctx.fillText("연속 환경장: 구역값 사이를 부드럽게 보간", x + 18, y + 25);
+  worldState.zones.forEach((zone, i) => {
+    const fit = suitabilityAt(zone.x, zone.y, org);
+    const bx = x + 18 + i * 180;
+    ctx.fillStyle = "#a5b2aa";
+    ctx.font = "12px Segoe UI";
+    ctx.fillText(zone.name, bx, y + 52);
+    ctx.fillStyle = "rgba(255,255,255,0.09)";
+    roundRect(bx + 72, y + 42, 82, 8, 5);
+    ctx.fill();
+    ctx.fillStyle = fit > 0.65 ? "#8de05f" : fit > 0.35 ? "#ffd166" : "#ff6b6b";
+    roundRect(bx + 72, y + 42, 82 * fit, 8, 5);
+    ctx.fill();
+  });
+}
+
+function drawOverlay() {
+  const world = worldState;
+  const org = organisms[selectedOrganism];
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(24, 24, 470, 128);
+  ctx.fillStyle = "#f5f8f2";
+  ctx.font = "16px Segoe UI";
+  ctx.fillText(`${world.name} + ${org.name}`, 44, 56);
+  ctx.font = "13px Segoe UI";
+  ctx.fillStyle = org.color;
+  ctx.fillText(`생존 전략: ${org.mechanism}`, 44, 84);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillText("온도·염도·방사선·화학에너지 슬라이더가 전체 환경장을 보정", 44, 112);
+  ctx.fillStyle = "#a5b2aa";
+  ctx.fillText("개체는 연속 환경장에서 적합도가 높은 방향으로 이동", 44, 138);
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function toggleRun() {
+  running = !running;
+  document.querySelector("#playButton").textContent = running ? "정지" : "실행";
+  if (running) timer = setInterval(() => stepSim(50), 450);
+  else clearInterval(timer);
+}
+
+document.querySelector("#worldButtons").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-world]");
+  if (!button) return;
+  selectedWorld = button.dataset.world;
+  adjustments = Object.fromEntries(sliderDefs.map((d) => [d.key, d.value]));
+  renderButtons();
+  renderSliders();
+  resetSim();
+});
+
+document.querySelector("#organismButtons").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-organism]");
+  if (!button) return;
+  selectedOrganism = button.dataset.organism;
+  renderButtons();
+  resetSim();
+});
+
+document.querySelector("#sliders").addEventListener("input", (event) => {
+  const input = event.target.closest("[data-adjust]");
+  if (!input) return;
+  adjustments[input.dataset.adjust] = Number(input.value);
+  resetSim();
+});
+
+document.querySelector("#playButton").addEventListener("click", toggleRun);
+document.querySelector("#stepButton").addEventListener("click", () => stepSim(100));
+document.querySelector("#resetSimButton").addEventListener("click", resetSim);
+
+renderButtons();
+renderSliders();
+resetSim();
+draw();
+</script>
+  </body>
+</html>
+
